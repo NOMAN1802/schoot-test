@@ -1,75 +1,123 @@
-import { useEffect } from 'react';
-import { useAppSelector } from './useAppSelector';
-import { useAppDispatch } from './useAppDispatch';
-import { 
-  startTimer, 
-  pauseTimer, 
-  resumeTimer, 
-  decrementTimer, 
-  resetTimer 
-} from '../store/slices/timerSlice';
-import { completeAssessment, updateTimeRemaining } from '../store/slices/assessmentSlice';
-import { useUpdateAssessmentMutation } from '../store/api/apiSlice';
-import { AssessmentStatus } from '../types';
+import { useState, useEffect, useCallback } from "react";
+import { useLocalStorage } from "./useLocalStorage";
 
-export const useTimer = () => {
-  const dispatch = useAppDispatch();
-  const { timeRemaining, isActive } = useAppSelector((state) => state.timer);
-  const { currentAssessment } = useAppSelector((state) => state.assessment);
-  const [updateAssessment] = useUpdateAssessmentMutation();
+interface UseTimerProps {
+  initialTime: number; // in seconds
+  onTimeout?: () => void;
+  autoStart?: boolean;
+  persistKey?: string;
+}
 
-  // Timer countdown effect
+export function useTimer({ initialTime, onTimeout, autoStart = false, persistKey }: UseTimerProps) {
+  const [timeRemaining, setTimeRemaining] = useState(initialTime);
+  const [isActive, setIsActive] = useState(autoStart);
+  const [isPaused, setIsPaused] = useState(false);
+  const { getItem, setItem, removeItem } = useLocalStorage();
+
+  // Load saved time if persistence key is provided
   useEffect(() => {
-    let interval: NodeJS.Timeout;
-
-    if (isActive && timeRemaining > 0) {
-      interval = setInterval(() => {
-        dispatch(decrementTimer());
-        if (currentAssessment) {
-          dispatch(updateTimeRemaining(timeRemaining - 1));
+    if (persistKey) {
+      const savedData = getItem(persistKey);
+      if (savedData) {
+        try {
+          const { endTime, isPaused: wasPaused } = JSON.parse(savedData);
+          if (!wasPaused) {
+            const now = Date.now();
+            const remaining = Math.max(0, Math.floor((endTime - now) / 1000));
+            setTimeRemaining(remaining);
+            setIsActive(remaining > 0);
+          } else {
+            const { remainingTime } = JSON.parse(savedData);
+            setTimeRemaining(remainingTime);
+            setIsPaused(true);
+            setIsActive(true);
+          }
+        } catch (error) {
+          console.error("Error parsing timer data:", error);
+          removeItem(persistKey);
         }
+      }
+    }
+  }, [getItem, removeItem, persistKey]);
+
+  // Timer logic
+  useEffect(() => {
+    let interval: number | undefined;
+
+    if (isActive && !isPaused && timeRemaining > 0) {
+      interval = window.setInterval(() => {
+        setTimeRemaining((prevTime) => {
+          const newTime = prevTime - 1;
+          
+          // Save time if persistence key is provided
+          if (persistKey) {
+            const endTime = Date.now() + newTime * 1000;
+            setItem(persistKey, JSON.stringify({ endTime, isPaused: false }));
+          }
+          
+          if (newTime <= 0 && onTimeout) {
+            onTimeout();
+          }
+          
+          return newTime;
+        });
       }, 1000);
-    } else if (isActive && timeRemaining === 0 && currentAssessment) {
-      // Time's up - auto submit
-      const expiredAssessment = {
-        ...currentAssessment,
-        status: AssessmentStatus.EXPIRED,
-        endTime: new Date().toISOString(),
-        timeRemaining: 0
-      };
-      
-      dispatch(completeAssessment({ 
-        status: AssessmentStatus.EXPIRED 
+    } else if (timeRemaining === 0) {
+      if (persistKey) {
+        removeItem(persistKey);
+      }
+      if (onTimeout) {
+        onTimeout();
+      }
+    } else if (isPaused && persistKey) {
+      setItem(persistKey, JSON.stringify({ 
+        remainingTime: timeRemaining, 
+        isPaused: true 
       }));
-      
-      updateAssessment(expiredAssessment);
     }
 
-    return () => clearInterval(interval);
-  }, [isActive, timeRemaining, dispatch, currentAssessment, updateAssessment]);
+    return () => {
+      if (interval) clearInterval(interval);
+    };
+  }, [isActive, isPaused, timeRemaining, onTimeout, setItem, removeItem, persistKey]);
 
-  const handleStartTimer = (duration: number) => {
-    dispatch(startTimer(duration));
-  };
+  const start = useCallback(() => {
+    setIsActive(true);
+    setIsPaused(false);
+  }, []);
 
-  const handlePauseTimer = () => {
-    dispatch(pauseTimer());
-  };
+  const pause = useCallback(() => {
+    setIsPaused(true);
+  }, []);
 
-  const handleResumeTimer = () => {
-    dispatch(resumeTimer());
-  };
+  const resume = useCallback(() => {
+    setIsPaused(false);
+  }, []);
 
-  const handleResetTimer = () => {
-    dispatch(resetTimer());
-  };
+  const reset = useCallback(() => {
+    setTimeRemaining(initialTime);
+    setIsActive(false);
+    setIsPaused(false);
+    if (persistKey) {
+      removeItem(persistKey);
+    }
+  }, [initialTime, persistKey, removeItem]);
+
+  // Format time to display (MM:SS)
+  const formatTime = useCallback(() => {
+    const minutes = Math.floor(timeRemaining / 60);
+    const seconds = timeRemaining % 60;
+    return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+  }, [timeRemaining]);
 
   return {
     timeRemaining,
     isActive,
-    startTimer: handleStartTimer,
-    pauseTimer: handlePauseTimer,
-    resumeTimer: handleResumeTimer,
-    resetTimer: handleResetTimer,
+    isPaused,
+    start,
+    pause,
+    resume,
+    reset,
+    formatTime,
   };
-};
+}

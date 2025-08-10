@@ -1,87 +1,52 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { Provider } from 'react-redux';
-import { PersistGate } from 'redux-persist/integration/react';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { ThemeProvider } from './hooks/useTheme';
 
-import { store, persistor } from './store';
-import HomePage from './pages/Home';
-import LoginPage from './pages/auth/Login';
-import RegisterPage from './pages/auth/Register';
-import ForgotPasswordPage from './pages/auth/ForgotPassword';
-import ResetPasswordPage from './pages/auth/ResetPassword';
-import DashboardPage from './pages/student/Dashboard';
-import AssessmentsPage from './pages/student/Assessments';
-import AssessmentStepPage from './pages/student/AssessmentStep';
-import AssessmentResultsPage from './pages/student/AssessmentResults';
-import CertificatesPage from './pages/student/Certificates';
-import CertificateViewPage from './pages/student/CertificateView';
-// Admin pages imports removed - these files don't exist
+// Layout
+import MainLayout from './components/layout/MainLayout';
 
-import PrivateRoute from './components/auth/PrivateRoute';
-import AdminRoute from './components/auth/AdminRoute';
-import { initializeLocalStorage } from './services/localStorage';
+// Pages
+import LoginPage from './pages/LoginPage';
+import RegisterPage from './pages/RegisterPage';
+import ForgotPasswordPage from './pages/ForgotPasswordPage';
+import VerifyEmailPage from './pages/VerifyEmailPage';
+import DashboardPage from './pages/DashboardPage';
+import AssessmentPage from './pages/AssessmentPage';
+import ResultsPage from './pages/ResultsPage';
+import NotFound from './pages/NotFound';
 
-// Initialize localStorage with demo data
-initializeLocalStorage();
+const queryClient = new QueryClient();
 
-function App() {
-  return (
-    <Provider store={store}>
-      <PersistGate loading={null} persistor={persistor}>
-        <TooltipProvider>
-          <Toaster />
-          <BrowserRouter>
-            <Routes>
-              {/* Public Routes */}
-              <Route path="/" element={<HomePage />} />
-              <Route path="/login" element={<LoginPage />} />
-              <Route path="/register" element={<RegisterPage />} />
-              <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-              <Route path="/reset-password" element={<ResetPasswordPage />} />
+const App = () => (
+  <QueryClientProvider client={queryClient}>
+    <ThemeProvider>
+      <TooltipProvider>
+        <Toaster />
+        <BrowserRouter>
+          <Routes>
+            {/* Auth Routes */}
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="/verify-email" element={<VerifyEmailPage />} />
+            
+            {/* Protected Routes */}
+            <Route path="/" element={<MainLayout />}>
+              <Route index element={<DashboardPage />} />
+              <Route path="dashboard" element={<DashboardPage />} />
+              <Route path="assessment/:id" element={<AssessmentPage />} />
+              <Route path="assessment/results" element={<ResultsPage />} />
               
-              {/* Student Routes */}
-              <Route path="/dashboard" element={
-                <PrivateRoute>
-                  <DashboardPage />
-                </PrivateRoute>
-              } />
-              <Route path="/assessments" element={
-                <PrivateRoute>
-                  <AssessmentsPage />
-                </PrivateRoute>
-              } />
-              <Route path="/assessment/:step" element={
-                <PrivateRoute>
-                  <AssessmentStepPage />
-                </PrivateRoute>
-              } />
-              <Route path="/assessment/results/:id" element={
-                <PrivateRoute>
-                  <AssessmentResultsPage />
-                </PrivateRoute>
-              } />
-              <Route path="/certificates" element={
-                <PrivateRoute>
-                  <CertificatesPage />
-                </PrivateRoute>
-              } />
-              <Route path="/certificate/:id" element={
-                <PrivateRoute>
-                  <CertificateViewPage />
-                </PrivateRoute>
-              } />
-              
-              {/* Admin Routes - Removed (files don't exist) */}
-              
-              {/* 404 Route */}
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </BrowserRouter>
-        </TooltipProvider>
-      </PersistGate>
-    </Provider>
-  );
-}
+              {/* Add more routes as needed */}
+              <Route path="*" element={<NotFound />} />
+            </Route>
+          </Routes>
+        </BrowserRouter>
+      </TooltipProvider>
+    </ThemeProvider>
+  </QueryClientProvider>
+);
 
 export default App;

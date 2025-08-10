@@ -1,232 +1,132 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { 
-  Sheet, 
-  SheetContent, 
-  SheetTrigger 
-} from '@/components/ui/sheet';
-import { Button } from '@/components/ui/button';
-import { useAuth } from '../../hooks/useAuth';
-import { Menu, X, ChevronDown } from 'lucide-react';
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { User, LogOut, Bell, Menu } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { useLocalStorage } from "@/hooks/useLocalStorage";
+import { useNavigate } from "react-router-dom";
 
-export default function Navbar() {
-  const { isAuthenticated, user, logout, isAdmin, isStudent, isSupervisor } = useAuth();
+interface NavbarProps {
+  toggleSidebar: () => void;
+}
+
+export default function Navbar({ toggleSidebar }: NavbarProps) {
+  const { removeItem, getItem } = useLocalStorage();
   const navigate = useNavigate();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [notifications, setNotifications] = useState<number>(3);
+  
+  // Get user from localStorage
+  const userString = getItem("user");
+  const user = userString ? JSON.parse(userString) : null;
   
   const handleLogout = () => {
-    logout();
-    navigate('/');
+    removeItem("token");
+    removeItem("user");
+    navigate("/login");
   };
-  
+
   return (
-    <header className="bg-white border-b border-gray-200">
+    <nav className="sticky top-0 z-30 bg-background border-b shadow-sm">
       <div className="container mx-auto px-4">
         <div className="flex h-16 items-center justify-between">
-          {/* Logo */}
-          <div className="flex-shrink-0">
-            <Link to="/" className="text-xl font-bold text-blue-600">
-              Test School
+          <div className="flex items-center">
+            <Button variant="ghost" size="icon" onClick={toggleSidebar} className="mr-2 md:hidden">
+              <Menu className="h-5 w-5" />
+            </Button>
+            <Link to="/" className="flex items-center space-x-2">
+              <img src="/assets/logo.jpg" alt="Test School Logo" className="h-8 w-auto rounded" />
+              <span className="font-bold text-xl">Test School</span>
             </Link>
           </div>
-          
-          {/* Desktop Navigation */}
-          <nav className="hidden md:flex items-center space-x-4">
-            <Link to="/" className="text-gray-700 hover:text-blue-600 px-3 py-2 rounded-md text-sm font-medium">
-              Home
-            </Link>
-            
-            {isAuthenticated && isStudent && (
-              <>
-                <Link to="/assessments" className="text-gray-700 hover:text-blue-600 px-3 py-2 rounded-md text-sm font-medium">
-                  My Assessments
-                </Link>
-                <Link to="/certificates" className="text-gray-700 hover:text-blue-600 px-3 py-2 rounded-md text-sm font-medium">
-                  My Certificates
-                </Link>
-              </>
-            )}
-            
-            {isAuthenticated && (isAdmin || isSupervisor) && (
-              <div className="relative group">
-                <button className="flex items-center text-gray-700 hover:text-blue-600 px-3 py-2 rounded-md text-sm font-medium">
-                  Admin
-                  <ChevronDown className="ml-1 h-4 w-4" />
-                </button>
-                <div className="absolute left-0 mt-2 w-48 bg-white rounded-md shadow-lg hidden group-hover:block z-10">
-                  <div className="py-1">
-                    <Link 
-                      to="/admin/users" 
-                      className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
-                    >
-                      User Management
-                    </Link>
-                    <Link 
-                      to="/admin/assessments" 
-                      className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
-                    >
-                      Assessments
-                    </Link>
-                    <Link 
-                      to="/admin/certificates" 
-                      className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
-                    >
-                      Certificates
-                    </Link>
-                  </div>
+
+          <div className="flex items-center space-x-4">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="relative">
+                  <Bell className="h-5 w-5" />
+                  {notifications > 0 && (
+                    <span className="absolute top-0 right-0 bg-red-500 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center">
+                      {notifications}
+                    </span>
+                  )}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-80">
+                <DropdownMenuLabel>Notifications</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <div className="max-h-80 overflow-y-auto">
+                  <DropdownMenuItem>
+                    <div className="flex flex-col w-full">
+                      <span className="font-medium">Assessment Ready</span>
+                      <span className="text-sm text-muted-foreground">Your competency assessment is now available</span>
+                      <span className="text-xs text-muted-foreground mt-1">2 hours ago</span>
+                    </div>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem>
+                    <div className="flex flex-col w-full">
+                      <span className="font-medium">Certificate Issued</span>
+                      <span className="text-sm text-muted-foreground">Your certificate for Web Development is ready</span>
+                      <span className="text-xs text-muted-foreground mt-1">1 day ago</span>
+                    </div>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem>
+                    <div className="flex flex-col w-full">
+                      <span className="font-medium">Assessment Result</span>
+                      <span className="text-sm text-muted-foreground">You passed the JavaScript assessment!</span>
+                      <span className="text-xs text-muted-foreground mt-1">3 days ago</span>
+                    </div>
+                  </DropdownMenuItem>
                 </div>
-              </div>
-            )}
-          </nav>
-          
-          {/* Authentication */}
-          <div className="hidden md:flex items-center space-x-4">
-            {isAuthenticated ? (
-              <div className="flex items-center space-x-4">
-                <span className="text-sm font-medium text-gray-700">
-                  Welcome, {user?.name}
-                </span>
-                <Button 
-                  variant="outline"
-                  onClick={handleLogout}
-                >
+                <DropdownMenuSeparator />
+                <DropdownMenuItem className="justify-center">
+                  <Link to="/notifications" className="text-sm text-center w-full">View all notifications</Link>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+
+            <ThemeToggle />
+
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" className="relative h-10 w-10 rounded-full">
+                  <Avatar>
+                    <AvatarImage src={user?.avatar || ""} />
+                    <AvatarFallback>{user?.name?.charAt(0) || "U"}</AvatarFallback>
+                  </Avatar>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuLabel>
+                  {user?.name || "User"}
+                  <p className="text-xs font-normal text-muted-foreground">
+                    {user?.email || "user@example.com"}
+                  </p>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem>
+                  <Link to="/profile" className="flex w-full items-center">
+                    <User className="mr-2 h-4 w-4" />
+                    Profile
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={handleLogout}>
+                  <LogOut className="mr-2 h-4 w-4" />
                   Logout
-                </Button>
-              </div>
-            ) : (
-              <>
-                <Link to="/login">
-                  <Button variant="outline">Log in</Button>
-                </Link>
-                <Link to="/register">
-                  <Button>Sign up</Button>
-                </Link>
-              </>
-            )}
-          </div>
-          
-          {/* Mobile menu button */}
-          <div className="md:hidden">
-            <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
-              <SheetTrigger asChild>
-                <Button variant="ghost" size="icon">
-                  <Menu className="h-6 w-6" />
-                  <span className="sr-only">Open menu</span>
-                </Button>
-              </SheetTrigger>
-              <SheetContent side="right">
-                <div className="flex flex-col h-full">
-                  <div className="flex items-center justify-between pb-4 border-b">
-                    <div className="font-semibold text-lg">Test School</div>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => setMobileMenuOpen(false)}
-                    >
-                      <X className="h-5 w-5" />
-                    </Button>
-                  </div>
-                  
-                  <nav className="flex flex-col space-y-4 pt-4">
-                    <Link 
-                      to="/" 
-                      className="text-gray-700 hover:text-blue-600 px-3 py-2 rounded-md text-base font-medium"
-                      onClick={() => setMobileMenuOpen(false)}
-                    >
-                      Home
-                    </Link>
-                    
-                    {isAuthenticated && isStudent && (
-                      <>
-                        <Link 
-                          to="/assessments" 
-                          className="text-gray-700 hover:text-blue-600 px-3 py-2 rounded-md text-base font-medium"
-                          onClick={() => setMobileMenuOpen(false)}
-                        >
-                          My Assessments
-                        </Link>
-                        <Link 
-                          to="/certificates" 
-                          className="text-gray-700 hover:text-blue-600 px-3 py-2 rounded-md text-base font-medium"
-                          onClick={() => setMobileMenuOpen(false)}
-                        >
-                          My Certificates
-                        </Link>
-                      </>
-                    )}
-                    
-                    {isAuthenticated && (isAdmin || isSupervisor) && (
-                      <>
-                        <div className="px-3 py-2 text-sm font-semibold text-gray-500">
-                          Admin
-                        </div>
-                        <Link 
-                          to="/admin/users" 
-                          className="text-gray-700 hover:text-blue-600 px-6 py-2 rounded-md text-base font-medium"
-                          onClick={() => setMobileMenuOpen(false)}
-                        >
-                          User Management
-                        </Link>
-                        <Link 
-                          to="/admin/assessments" 
-                          className="text-gray-700 hover:text-blue-600 px-6 py-2 rounded-md text-base font-medium"
-                          onClick={() => setMobileMenuOpen(false)}
-                        >
-                          Assessments
-                        </Link>
-                        <Link 
-                          to="/admin/certificates" 
-                          className="text-gray-700 hover:text-blue-600 px-6 py-2 rounded-md text-base font-medium"
-                          onClick={() => setMobileMenuOpen(false)}
-                        >
-                          Certificates
-                        </Link>
-                      </>
-                    )}
-                  </nav>
-                  
-                  <div className="mt-auto pt-6 border-t">
-                    {isAuthenticated ? (
-                      <div className="space-y-4">
-                        <p className="text-sm font-medium text-gray-700">
-                          Signed in as <span className="font-semibold">{user?.name}</span>
-                        </p>
-                        <Button 
-                          className="w-full" 
-                          variant="outline"
-                          onClick={() => {
-                            handleLogout();
-                            setMobileMenuOpen(false);
-                          }}
-                        >
-                          Logout
-                        </Button>
-                      </div>
-                    ) : (
-                      <div className="space-y-4">
-                        <Link 
-                          to="/login" 
-                          onClick={() => setMobileMenuOpen(false)}
-                        >
-                          <Button className="w-full" variant="outline">
-                            Log in
-                          </Button>
-                        </Link>
-                        <Link 
-                          to="/register" 
-                          onClick={() => setMobileMenuOpen(false)}
-                        >
-                          <Button className="w-full">Sign up</Button>
-                        </Link>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </SheetContent>
-            </Sheet>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
       </div>
-    </header>
+    </nav>
   );
 }
